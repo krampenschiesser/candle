@@ -603,6 +603,11 @@ pub fn with_avx() -> bool {
     crate::cpu::features::get().avx2
 }
 
+/// Returns true when the CPU supports 512-bit AVX-512 kernels.
+pub fn with_avx512() -> bool {
+    crate::cpu::features::get().avx512f
+}
+
 pub fn with_neon() -> bool {
     crate::cpu::features::get().neon
 }

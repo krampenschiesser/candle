@@ -103,10 +103,23 @@ impl VecOps for f32 {
         #[cfg(all(feature = "accelerate", not(feature = "mkl")))]
         crate::accelerate::vs_add(lhs, rhs, res);
         #[cfg(not(any(feature = "mkl", feature = "accelerate")))]
-        lhs.iter()
-            .zip(rhs)
-            .zip(res)
-            .for_each(|((&a, &b), y)| *y = a + b)
+        unsafe {
+            super::vec_add_f32(lhs.as_ptr(), rhs.as_ptr(), res.as_mut_ptr(), lhs.len())
+        }
+    }
+
+    fn vec_mul(lhs: &[Self], rhs: &[Self], res: &mut [Self]) {
+        unsafe { super::vec_mul_f32(lhs.as_ptr(), rhs.as_ptr(), res.as_mut_ptr(), lhs.len()) }
+    }
+
+    #[inline(always)]
+    fn scalar_add(scalar: Self, xs: &[Self], ys: &mut [Self]) {
+        unsafe { super::vec_scalar_add_f32(scalar, xs.as_ptr(), ys.as_mut_ptr(), xs.len()) }
+    }
+
+    #[inline(always)]
+    fn scalar_mul(scalar: Self, xs: &[Self], ys: &mut [Self]) {
+        unsafe { super::vec_scalar_mul_f32(scalar, xs.as_ptr(), ys.as_mut_ptr(), xs.len()) }
     }
 
     #[inline(always)]
@@ -135,9 +148,18 @@ impl VecOps for half::f16 {
         unsafe { super::vec_add_f16(lhs.as_ptr(), rhs.as_ptr(), res.as_mut_ptr(), lhs.len()) }
     }
 
+    fn vec_mul(lhs: &[Self], rhs: &[Self], res: &mut [Self]) {
+        unsafe { super::vec_mul_f16(lhs.as_ptr(), rhs.as_ptr(), res.as_mut_ptr(), lhs.len()) }
+    }
+
     #[inline(always)]
     fn scalar_add(scalar: Self, xs: &[Self], ys: &mut [Self]) {
         unsafe { super::vec_scalar_add_f16(scalar, xs.as_ptr(), ys.as_mut_ptr(), xs.len()) }
+    }
+
+    #[inline(always)]
+    fn scalar_mul(scalar: Self, xs: &[Self], ys: &mut [Self]) {
+        unsafe { super::vec_scalar_mul_f16(scalar, xs.as_ptr(), ys.as_mut_ptr(), xs.len()) }
     }
 
     #[inline(always)]
@@ -166,10 +188,24 @@ impl VecOps for f64 {
         #[cfg(all(feature = "accelerate", not(feature = "mkl")))]
         crate::accelerate::vd_add(lhs, rhs, res);
         #[cfg(not(any(feature = "mkl", feature = "accelerate")))]
-        lhs.iter()
-            .zip(rhs)
-            .zip(res)
-            .for_each(|((&a, &b), y)| *y = a + b)
+        unsafe {
+            super::vec_add_f64(lhs.as_ptr(), rhs.as_ptr(), res.as_mut_ptr(), lhs.len())
+        }
+    }
+
+    #[inline(always)]
+    fn vec_mul(lhs: &[f64], rhs: &[f64], res: &mut [f64]) {
+        unsafe { super::vec_mul_f64(lhs.as_ptr(), rhs.as_ptr(), res.as_mut_ptr(), lhs.len()) }
+    }
+
+    #[inline(always)]
+    fn scalar_add(scalar: f64, xs: &[f64], ys: &mut [f64]) {
+        unsafe { super::vec_scalar_add_f64(scalar, xs.as_ptr(), ys.as_mut_ptr(), xs.len()) }
+    }
+
+    #[inline(always)]
+    fn scalar_mul(scalar: f64, xs: &[f64], ys: &mut [f64]) {
+        unsafe { super::vec_scalar_mul_f64(scalar, xs.as_ptr(), ys.as_mut_ptr(), xs.len()) }
     }
 }
 impl VecOps for half::bf16 {
@@ -195,6 +231,11 @@ impl VecOps for half::bf16 {
     #[inline(always)]
     fn scalar_add(scalar: Self, xs: &[Self], ys: &mut [Self]) {
         unsafe { super::vec_scalar_add_bf16(scalar, xs.as_ptr(), ys.as_mut_ptr(), xs.len()) }
+    }
+
+    #[inline(always)]
+    fn scalar_mul(scalar: Self, xs: &[Self], ys: &mut [Self]) {
+        unsafe { super::vec_scalar_mul_bf16(scalar, xs.as_ptr(), ys.as_mut_ptr(), xs.len()) }
     }
 
     #[inline(always)]
