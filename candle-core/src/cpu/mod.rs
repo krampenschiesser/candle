@@ -66,6 +66,12 @@ use half::{bf16, f16};
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 pub mod avx;
 
+#[cfg(target_arch = "x86_64")]
+pub(crate) mod avx512;
+
+#[cfg(test)]
+mod tests;
+
 #[cfg(target_arch = "wasm32")]
 #[cfg(target_feature = "simd128")]
 pub mod simd128;
@@ -165,6 +171,20 @@ fn use_avx2_f16() -> bool {
     features.avx2 && (!cfg!(target_feature = "f16c") || features.f16c)
 }
 
+// The 512-bit kernels are only built for x86-64; 32-bit x86 keeps the 256-bit tier.
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn use_avx512() -> bool {
+    features::get().avx512f
+}
+
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn use_avx512_bf16() -> bool {
+    let features = features::get();
+    features.avx512f && features.avx512bf16
+}
+
 #[cfg(any(
     target_arch = "aarch64",
     all(target_arch = "arm", target_feature = "neon")
@@ -187,6 +207,10 @@ fn use_neon_bf16() -> bool {
 
 #[inline(always)]
 pub(crate) unsafe fn vec_dot_f32(a_row: *const f32, b_row: *const f32, c: *mut f32, k: usize) {
+    #[cfg(target_arch = "x86_64")]
+    if use_avx512() {
+        return avx512::vec_dot_f32(a_row, b_row, c, k);
+    }
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     if use_avx2() {
         return avx::vec_dot_f32(a_row, b_row, c, k);
@@ -210,6 +234,10 @@ pub(crate) unsafe fn vec_dot_f32(a_row: *const f32, b_row: *const f32, c: *mut f
 
 #[inline(always)]
 pub(crate) unsafe fn vec_sum(row: *const f32, b: *mut f32, k: usize) {
+    #[cfg(target_arch = "x86_64")]
+    if use_avx512() {
+        return avx512::vec_sum(row, b, k);
+    }
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     if use_avx2() {
         return avx::vec_sum(row, b, k);
@@ -233,6 +261,10 @@ pub(crate) unsafe fn vec_sum(row: *const f32, b: *mut f32, k: usize) {
 
 #[inline(always)]
 pub(crate) unsafe fn vec_dot_f16(a_row: *const f16, b_row: *const f16, c: *mut f32, k: usize) {
+    #[cfg(target_arch = "x86_64")]
+    if use_avx512() {
+        return avx512::vec_dot_f16(a_row, b_row, c, k);
+    }
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     if use_avx2_f16() {
         return avx::vec_dot_f16(a_row, b_row, c, k);
@@ -249,6 +281,10 @@ pub(crate) unsafe fn vec_dot_f16(a_row: *const f16, b_row: *const f16, c: *mut f
 
 #[inline(always)]
 pub(crate) unsafe fn vec_dot_bf16(a_row: *const bf16, b_row: *const bf16, c: *mut f32, k: usize) {
+    #[cfg(target_arch = "x86_64")]
+    if use_avx512_bf16() {
+        return avx512::vec_dot_bf16(a_row, b_row, c, k);
+    }
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     if use_avx2() {
         return avx::vec_dot_bf16(a_row, b_row, c, k);
@@ -265,6 +301,10 @@ pub(crate) unsafe fn vec_dot_bf16(a_row: *const bf16, b_row: *const bf16, c: *mu
 
 #[inline(always)]
 pub(crate) unsafe fn vec_add_f16(a_row: *const f16, b_row: *const f16, c: *mut f16, k: usize) {
+    #[cfg(target_arch = "x86_64")]
+    if use_avx512() {
+        return avx512::vec_add_f16(a_row, b_row, c, k);
+    }
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     if use_avx2_f16() {
         return avx::vec_add_f16(a_row, b_row, c, k);
@@ -288,6 +328,10 @@ pub(crate) unsafe fn vec_add_f16(a_row: *const f16, b_row: *const f16, c: *mut f
 
 #[inline(always)]
 pub(crate) unsafe fn vec_add_bf16(a_row: *const bf16, b_row: *const bf16, c: *mut bf16, k: usize) {
+    #[cfg(target_arch = "x86_64")]
+    if use_avx512_bf16() {
+        return avx512::vec_add_bf16(a_row, b_row, c, k);
+    }
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     if use_avx2() {
         return avx::vec_add_bf16(a_row, b_row, c, k);
@@ -311,6 +355,10 @@ pub(crate) unsafe fn vec_add_bf16(a_row: *const bf16, b_row: *const bf16, c: *mu
 
 #[inline(always)]
 pub(crate) unsafe fn vec_scalar_add_f16(scalar: f16, xs: *const f16, ys: *mut f16, k: usize) {
+    #[cfg(target_arch = "x86_64")]
+    if use_avx512() {
+        return avx512::vec_scalar_add_f16(scalar, xs, ys, k);
+    }
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     if use_avx2_f16() {
         return avx::vec_scalar_add_f16(scalar, xs, ys, k);
@@ -334,6 +382,10 @@ pub(crate) unsafe fn vec_scalar_add_f16(scalar: f16, xs: *const f16, ys: *mut f1
 
 #[inline(always)]
 pub(crate) unsafe fn vec_mul_bf16(a_row: *const bf16, b_row: *const bf16, c: *mut bf16, k: usize) {
+    #[cfg(target_arch = "x86_64")]
+    if use_avx512_bf16() {
+        return avx512::vec_mul_bf16(a_row, b_row, c, k);
+    }
     #[cfg(any(
         target_arch = "aarch64",
         all(target_arch = "arm", target_feature = "neon")
@@ -348,6 +400,10 @@ pub(crate) unsafe fn vec_mul_bf16(a_row: *const bf16, b_row: *const bf16, c: *mu
 
 #[inline(always)]
 pub(crate) unsafe fn vec_scalar_add_bf16(scalar: bf16, xs: *const bf16, ys: *mut bf16, k: usize) {
+    #[cfg(target_arch = "x86_64")]
+    if use_avx512_bf16() {
+        return avx512::vec_scalar_add_bf16(scalar, xs, ys, k);
+    }
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     if use_avx2() {
         return avx::vec_scalar_add_bf16(scalar, xs, ys, k);
@@ -366,5 +422,131 @@ pub(crate) unsafe fn vec_scalar_add_bf16(scalar: bf16, xs: *const bf16, ys: *mut
     #[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
     {
         scalar_vec_scalar_add_bf16(scalar, xs, ys, k)
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn vec_mul_f16(a_row: *const f16, b_row: *const f16, c: *mut f16, k: usize) {
+    #[cfg(target_arch = "x86_64")]
+    if use_avx512() {
+        return avx512::vec_mul_f16(a_row, b_row, c, k);
+    }
+    for j in 0..k {
+        *c.add(j) = *a_row.add(j) * *b_row.add(j);
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn vec_scalar_mul_f16(scalar: f16, xs: *const f16, ys: *mut f16, k: usize) {
+    #[cfg(target_arch = "x86_64")]
+    if use_avx512() {
+        return avx512::vec_scalar_mul_f16(scalar, xs, ys, k);
+    }
+    for j in 0..k {
+        *ys.add(j) = *xs.add(j) * scalar;
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn vec_scalar_mul_bf16(scalar: bf16, xs: *const bf16, ys: *mut bf16, k: usize) {
+    #[cfg(target_arch = "x86_64")]
+    if use_avx512_bf16() {
+        return avx512::vec_scalar_mul_bf16(scalar, xs, ys, k);
+    }
+    for j in 0..k {
+        *ys.add(j) = *xs.add(j) * scalar;
+    }
+}
+
+// Only used when neither mkl nor accelerate provides the f32 add; keep it
+// compiled in all configurations so the trait-impl cfg stays local to kernels.rs.
+#[allow(dead_code)]
+#[inline(always)]
+pub(crate) unsafe fn vec_add_f32(a_row: *const f32, b_row: *const f32, c: *mut f32, k: usize) {
+    #[cfg(target_arch = "x86_64")]
+    if use_avx512() {
+        return avx512::vec_add_f32(a_row, b_row, c, k);
+    }
+    for j in 0..k {
+        *c.add(j) = *a_row.add(j) + *b_row.add(j);
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn vec_mul_f32(a_row: *const f32, b_row: *const f32, c: *mut f32, k: usize) {
+    #[cfg(target_arch = "x86_64")]
+    if use_avx512() {
+        return avx512::vec_mul_f32(a_row, b_row, c, k);
+    }
+    for j in 0..k {
+        *c.add(j) = *a_row.add(j) * *b_row.add(j);
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn vec_scalar_add_f32(scalar: f32, xs: *const f32, ys: *mut f32, k: usize) {
+    #[cfg(target_arch = "x86_64")]
+    if use_avx512() {
+        return avx512::vec_scalar_add_f32(scalar, xs, ys, k);
+    }
+    for j in 0..k {
+        *ys.add(j) = *xs.add(j) + scalar;
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn vec_scalar_mul_f32(scalar: f32, xs: *const f32, ys: *mut f32, k: usize) {
+    #[cfg(target_arch = "x86_64")]
+    if use_avx512() {
+        return avx512::vec_scalar_mul_f32(scalar, xs, ys, k);
+    }
+    for j in 0..k {
+        *ys.add(j) = *xs.add(j) * scalar;
+    }
+}
+
+// Only used when neither mkl nor accelerate provides the f64 add.
+#[allow(dead_code)]
+#[inline(always)]
+pub(crate) unsafe fn vec_add_f64(a_row: *const f64, b_row: *const f64, c: *mut f64, k: usize) {
+    #[cfg(target_arch = "x86_64")]
+    if use_avx512() {
+        return avx512::vec_add_f64(a_row, b_row, c, k);
+    }
+    for j in 0..k {
+        *c.add(j) = *a_row.add(j) + *b_row.add(j);
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn vec_mul_f64(a_row: *const f64, b_row: *const f64, c: *mut f64, k: usize) {
+    #[cfg(target_arch = "x86_64")]
+    if use_avx512() {
+        return avx512::vec_mul_f64(a_row, b_row, c, k);
+    }
+    for j in 0..k {
+        *c.add(j) = *a_row.add(j) * *b_row.add(j);
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn vec_scalar_add_f64(scalar: f64, xs: *const f64, ys: *mut f64, k: usize) {
+    #[cfg(target_arch = "x86_64")]
+    if use_avx512() {
+        return avx512::vec_scalar_add_f64(scalar, xs, ys, k);
+    }
+    for j in 0..k {
+        *ys.add(j) = *xs.add(j) + scalar;
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn vec_scalar_mul_f64(scalar: f64, xs: *const f64, ys: *mut f64, k: usize) {
+    #[cfg(target_arch = "x86_64")]
+    if use_avx512() {
+        return avx512::vec_scalar_mul_f64(scalar, xs, ys, k);
+    }
+    for j in 0..k {
+        *ys.add(j) = *xs.add(j) * scalar;
     }
 }
